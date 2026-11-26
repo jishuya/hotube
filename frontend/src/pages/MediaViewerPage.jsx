@@ -24,6 +24,7 @@ import { markVideoWatched, toggleLike } from '../services/authApi';
 import { dismissMediaNotifications } from '../services/pushApi';
 import { extractVideoId } from '../services/youtubeService';
 import { bindYoutubeFullscreenOrientation } from '../utils/youtubeFullscreen';
+import MediaSharingOptions from '../components/common/MediaSharingOptions';
 import { useAuth } from '../contexts/AuthContext';
 import { AVATAR_POSITIONS } from '../constants/profileAvatars';
 
@@ -602,6 +603,7 @@ const MediaViewerPage = () => {
   const [editing, setEditing] = useState(false);
   const [editDate, setEditDate] = useState('');
   const [editRotation, setEditRotation] = useState(0);
+  const canShareCoupleOnly = ['admin', 'sub-admin'].includes(user?.role);
   const [sharedWith, setSharedWith] = useState(['dad', 'mom']);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
@@ -884,12 +886,6 @@ const MediaViewerPage = () => {
     }
   };
 
-  const toggleFamily = (category) => {
-    setSharedWith((value) => value.includes(category)
-      ? value.filter((item) => item !== category)
-      : [...value, category]);
-  };
-
   const removeTag = async (tag) => {
     try {
       const saved = toMemoryMedia(await updateVideo(mediaId, {
@@ -966,7 +962,7 @@ const MediaViewerPage = () => {
   };
 
   const saveMetadata = async () => {
-    if (!editDate || (sharedWith.length === 0 && !['admin', 'sub-admin'].includes(user?.role))) {
+    if (!editDate || (sharedWith.length === 0 && !canShareCoupleOnly)) {
       showToast('warning', '날짜와 공유할 가족을 한 명 이상 선택해 주세요.');
       return;
     }
@@ -1280,9 +1276,13 @@ const MediaViewerPage = () => {
             )}
             <fieldset className="mt-4">
               <legend className="text-sm font-semibold">공유 가족</legend>
-              <div className={`mt-2 grid gap-1.5 ${['admin', 'sub-admin'].includes(user?.role) ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                {['admin', 'sub-admin'].includes(user?.role) && <button type="button" onClick={() => setSharedWith([])} aria-pressed={sharedWith.length === 0} className={`min-h-10 whitespace-nowrap rounded-xl border px-1 py-1.5 text-xs font-bold sm:text-sm ${sharedWith.length === 0 ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}><Icon icon={sharedWith.length === 0 ? 'mdi:checkbox-marked-circle' : 'mdi:checkbox-blank-circle-outline'} className="mr-1 inline" />부부</button>}
-                {[['mom', '엄마가족'], ['dad', '아빠가족']].map(([value, label]) => <button key={value} type="button" onClick={() => toggleFamily(value)} className={`min-h-10 whitespace-nowrap rounded-xl border px-1 py-1.5 text-xs font-bold sm:text-sm ${sharedWith.includes(value) ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}><Icon icon={sharedWith.includes(value) ? 'mdi:checkbox-marked-circle' : 'mdi:checkbox-blank-circle-outline'} className="mr-1 inline" />{label}</button>)}
+              <div className="mt-2">
+                <MediaSharingOptions
+                  sharedWith={sharedWith}
+                  onChange={setSharedWith}
+                  canShareCoupleOnly={canShareCoupleOnly}
+                  disabled={busyAction === 'save'}
+                />
               </div>
             </fieldset>
             <button type="button" onClick={saveMetadata} disabled={busyAction === 'save'} className="mt-5 h-11 w-full rounded-xl bg-primary text-sm font-bold text-white disabled:opacity-50">{busyAction === 'save' ? '저장 중...' : '변경사항 저장'}</button>

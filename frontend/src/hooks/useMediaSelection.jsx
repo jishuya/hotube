@@ -4,6 +4,7 @@ import { deleteVideo, updateVideo } from '../services/videoApi';
 import { addMediaToMyAlbum, createMyAlbum, deleteMyAlbum } from '../services/myAlbumApi';
 import { useAuth } from '../contexts/AuthContext';
 import ToastContainer from '../components/common/Toast';
+import MediaSharingOptions from '../components/common/MediaSharingOptions';
 import Modal from '../components/common/Modal';
 import DatePickerField from '../components/common/DatePickerField';
 
@@ -77,7 +78,7 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
   const [selectionDeleteOpen, setSelectionDeleteOpen] = useState(false);
   const [selectionTagDraft, setSelectionTagDraft] = useState('');
   const [selectionDateDraft, setSelectionDateDraft] = useState('');
-  const [selectionFamilies, setSelectionFamilies] = useState(['dad', 'mom']);
+  const [selectionFamilies, setSelectionFamilies] = useState(null);
   const [toasts, setToasts] = useState([]);
   const selectionMode = selectionActive;
   const canShareCoupleOnly = ['admin', 'sub-admin'].includes(user?.role);
@@ -245,8 +246,15 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
     onMediaChanged();
   };
 
+  const openSelectedFamiliesDialog = () => {
+    setSelectionFamilies(canShareCoupleOnly ? null : ['dad', 'mom']);
+    setSelectionDialog('family');
+  };
+
+  const canSaveSelectedFamilies = selectionFamilies !== null && (canShareCoupleOnly || selectionFamilies.length > 0);
+
   const saveSelectedFamilies = async () => {
-    if (!selectionFamilies.length && !canShareCoupleOnly) return;
+    if (!canSaveSelectedFamilies) return;
     await runSelectedAction('family', (id) => updateVideo(id, { sharedWith: selectionFamilies }, user.id), '미디어의 공유 가족을 변경했습니다.');
     setSelectionDialog('');
     onMediaChanged();
@@ -309,7 +317,7 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
               ...extraActions,
               ['album', 'mdi:folder-plus-outline', '앨범 만들기', openAlbumCreateModal],
               ['date', 'mdi:calendar-edit-outline', '날짜 변경', openSelectedDateDialog],
-              ['family', 'mdi:account-group-outline', '공유가족', () => setSelectionDialog('family')],
+              ['family', 'mdi:account-group-outline', '공유가족', openSelectedFamiliesDialog],
               ['download', 'mdi:download-outline', '다운로드', downloadSelectedMedia],
               ['tag', 'mdi:tag-plus-outline', '태그', () => setSelectionDialog('tag')],
             ].map(([key, icon, label, handler]) => (
@@ -434,26 +442,17 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
                 <div>
                   <h2 className="text-lg font-bold text-gray-900">공유 가족 변경</h2>
                   <p className="mt-1 text-sm text-gray-600">선택한 미디어를 볼 수 있는 가족을 정해 주세요.</p>
-                  <div className={`mt-4 grid gap-2 ${canShareCoupleOnly ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                    {canShareCoupleOnly && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectionFamilies([])}
-                        disabled={Boolean(selectionBusy)}
-                        aria-pressed={selectionFamilies.length === 0}
-                        className={`rounded-xl border px-2 py-3 text-sm font-bold ${selectionFamilies.length === 0 ? 'border-primary bg-primary/10 text-primary' : 'border-border text-gray-600'}`}
-                      >
-                        <Icon icon={selectionFamilies.length === 0 ? 'mdi:checkbox-marked-circle' : 'mdi:checkbox-blank-circle-outline'} className="mr-1 inline text-lg" />부부
-                      </button>
-                    )}
-                    {[['mom', '엄마가족'], ['dad', '아빠가족']].map(([value, label]) => {
-                      const selected = selectionFamilies.includes(value);
-                      return <button key={value} type="button" disabled={Boolean(selectionBusy)} aria-pressed={selected} onClick={() => setSelectionFamilies((current) => selected ? current.filter((item) => item !== value) : [...current, value])} className={`rounded-xl border px-2 py-3 text-sm font-bold ${selected ? 'border-primary bg-primary/10 text-primary' : 'border-border text-gray-600'}`}><Icon icon={selected ? 'mdi:checkbox-marked-circle' : 'mdi:checkbox-blank-circle-outline'} className="mr-1 inline text-lg" />{label}</button>;
-                    })}
+                  <div className="mt-4">
+                    <MediaSharingOptions
+                      sharedWith={selectionFamilies}
+                      onChange={setSelectionFamilies}
+                      canShareCoupleOnly={canShareCoupleOnly}
+                      disabled={Boolean(selectionBusy)}
+                    />
                   </div>
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setSelectionDialog('')} disabled={Boolean(selectionBusy)} className="h-11 flex-1 rounded-xl border border-border font-bold text-gray-700">취소</button>
-                    <button type="button" onClick={saveSelectedFamilies} disabled={Boolean(selectionBusy) || (!selectionFamilies.length && !canShareCoupleOnly)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-primary font-bold text-white disabled:opacity-50">
+                    <button type="button" onClick={saveSelectedFamilies} disabled={Boolean(selectionBusy) || !canSaveSelectedFamilies} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-primary font-bold text-white disabled:opacity-50">
                       {selectionBusy === 'family' && <Icon icon="mdi:loading" className="animate-spin" />} 변경
                     </button>
                   </div>
