@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
+import { parseTags } from '../utils/tags';
 import { deleteVideo, updateVideo } from '../services/videoApi';
 import { addMediaToMyAlbum, createMyAlbum, deleteMyAlbum } from '../services/myAlbumApi';
 import { useAuth } from '../contexts/AuthContext';
@@ -76,6 +77,7 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
   const [albumCreateError, setAlbumCreateError] = useState('');
   const [selectionDialog, setSelectionDialog] = useState('');
   const [selectionDeleteOpen, setSelectionDeleteOpen] = useState(false);
+  const [selectionDescriptionDraft, setSelectionDescriptionDraft] = useState('');
   const [selectionTagDraft, setSelectionTagDraft] = useState('');
   const [selectionDateDraft, setSelectionDateDraft] = useState('');
   const [selectionFamilies, setSelectionFamilies] = useState(null);
@@ -232,18 +234,37 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
     if (result.successIds.length) window.dispatchEvent(new Event('hotube:media-updated'));
   };
 
-  const saveSelectedTags = async (event) => {
-    event.preventDefault();
-    const tags = [...new Set(selectionTagDraft.split(',').map((tag) => tag.trim().replace(/^#/, '')).filter(Boolean))];
-    if (!tags.length) return;
-    const selected = mediaItems.filter((item) => selectedMediaIds.includes(item.id));
-    await runSelectedAction('tag', (id) => {
-      const item = selected.find((media) => media.id === id);
-      return updateVideo(id, { tags: [...new Set([...(item?.tags || []), ...tags])] }, user.id);
-    }, '미디어에 태그를 추가했습니다.');
-    setSelectionDialog('');
+  const openSelectedNotesDialog = () => {
+    setSelectionDescriptionDraft('');
     setSelectionTagDraft('');
-    onMediaChanged();
+    setSelectionError('');
+    setSelectionDialog('note');
+  };
+
+  const description = selectionDescriptionDraft.trim();
+  const newTags = parseTags(selectionTagDraft);
+  const canSaveSelectedNotes = Boolean(description || newTags.length);
+
+  const saveSelectedNotes = async (event) => {
+    event.preventDefault();
+    if (!user?.id || !canSaveSelectedNotes) return;
+    const result = await runSelectedAction('note', (id) => {
+      const item = mediaItems.find((media) => media.id === id);
+      const changes = {};
+      if (description) changes.description = description;
+      if (newTags.length) changes.tags = [...new Set([...(item?.tags || []), ...newTags])];
+      return updateVideo(id, changes, user.id);
+    }, '미디어에 저장했습니다.');
+    if (!result) return;
+    if (result.failedIds.length) {
+      setSelectedMediaIds(result.failedIds);
+    } else {
+      setSelectionDialog('');
+    }
+    if (result.successIds.length) {
+      onMediaChanged();
+      window.dispatchEvent(new Event('hotube:media-updated'));
+    }
   };
 
   const openSelectedFamiliesDialog = () => {
@@ -319,7 +340,7 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
               ['date', 'mdi:calendar-edit-outline', '날짜 변경', openSelectedDateDialog],
               ['family', 'mdi:account-group-outline', '공유가족', openSelectedFamiliesDialog],
               ['download', 'mdi:download-outline', '다운로드', downloadSelectedMedia],
-              ['tag', 'mdi:tag-plus-outline', '태그', () => setSelectionDialog('tag')],
+              ['note', 'mdi:pencil-outline', '한줄기록', openSelectedNotesDialog],
             ].map(([key, icon, label, handler]) => (
               <button key={key} type="button" onClick={handler} disabled={Boolean(selectionBusy) || !selectedMediaIds.length} className="flex min-w-[60px] flex-1 flex-col items-center gap-0.5 whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold text-text-secondary transition hover:bg-primary/10 hover:text-primary disabled:opacity-40">
                 <Icon icon={selectionBusy === key ? 'mdi:loading' : icon} className={`text-xl ${selectionBusy === key ? 'animate-spin' : ''}`} />
@@ -426,15 +447,25 @@ const useMediaSelection = ({ mediaItems, setMediaItems, onMediaChanged, allowDel
                     </button>
                   </div>
                 </form>
-              ) : selectionDialog === 'tag' ? (
-                <form onSubmit={saveSelectedTags}>
-                  <h2 className="text-lg font-bold text-gray-900">개별 태그 추가</h2>
-                  <p className="mt-1 text-sm text-gray-600">선택한 각 미디어의 기존 태그는 유지하고 새 태그를 추가합니다.</p>
-                  <input autoFocus value={selectionTagDraft} onChange={(event) => setSelectionTagDraft(event.target.value)} placeholder="가족, 여행, 생일" className="mt-4 h-11 w-full rounded-xl border-border bg-background px-3 text-sm focus:border-primary focus:ring-primary" />
+              ) : selectionDialog === 'note' ? (
+                <form onSubmit={saveSelectedNotes}>
+                  <h2 className="text-lg font-bold text-gray-900">한줄기록</h2>
+                  <p className="mt-1 text-sm text-gray-600">글을 쓰면 선택한 항목의 기록이 바뀌어요.</p>
+                  <fieldset disabled={Boolean(selectionBusy)} className="mt-4 space-y-3">
+                    <label className="block">
+                      <span className="mb-1 block text-sm font-semibold">오늘의 끄적임</span>
+                      <textarea value={selectionDescriptionDraft} onChange={(event) => setSelectionDescriptionDraft(event.target.value)} rows={3} maxLength={500} placeholder="오늘의 기억을 남겨 보세요" className="w-full resize-y rounded-xl border-border bg-background px-3 py-2 text-sm focus:border-primary focus:ring-primary" />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-sm font-semibold">추가할 태그</span>
+                      <input value={selectionTagDraft} onChange={(event) => setSelectionTagDraft(event.target.value)} placeholder="#가족 #여행 #생일" className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm focus:border-primary focus:ring-primary" />
+                    </label>
+                  </fieldset>
+                  {selectionError && <p role="alert" className="mt-2 text-sm text-error">{selectionError}</p>}
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setSelectionDialog('')} disabled={Boolean(selectionBusy)} className="h-11 flex-1 rounded-xl border border-border font-bold text-gray-700">취소</button>
-                    <button type="submit" disabled={Boolean(selectionBusy) || !selectionTagDraft.trim()} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-primary font-bold text-white disabled:opacity-50">
-                      {selectionBusy === 'tag' && <Icon icon="mdi:loading" className="animate-spin" />} 추가
+                    <button type="submit" disabled={Boolean(selectionBusy) || !canSaveSelectedNotes} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-primary font-bold text-white disabled:opacity-50">
+                      {selectionBusy === 'note' && <Icon icon="mdi:loading" className="animate-spin" />} 저장
                     </button>
                   </div>
                 </form>

@@ -155,7 +155,9 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
   const [fetchingYoutube, setFetchingYoutube] = useState(false);
   const [youtubeError, setYoutubeError] = useState('');
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(initialDate);
+  const [selectedDate, setSelectedDate] = useState('');
+  const defaultUploadDate = targetDate || (uploadSource === 'youtube' ? youtubeInfo?.uploadedAt || initialDate : '');
+  const uploadDate = selectedDate || defaultUploadDate;
   const [tags, setTags] = useState('');
   const [sharedWith, setSharedWith] = useState(() => getDefaultSharedWith(user));
   const [nextCursor, setNextCursor] = useState(null);
@@ -434,7 +436,7 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
         nextFiles.push({
           file, contentHash, name: file.name,
           type: file.type.startsWith('video/') ? 'video' : 'photo', preview,
-          date: targetDate || mediaDate.date,
+          date: mediaDate.date,
           tags: '',
         });
         const prepared = nextFiles[nextFiles.length - 1];
@@ -468,6 +470,7 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
     setYoutubeInfo(null);
     setYoutubeError('');
     setTitle('');
+    setSelectedDate('');
     setTags('');
     setSharedWith(getDefaultSharedWith(user));
   };
@@ -503,7 +506,6 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
       const videoInfo = await fetchVideoInfoByUrl(youtubeUrl.trim());
       setYoutubeInfo(videoInfo);
       setTitle(videoInfo.title);
-      setDate(targetDate || videoInfo.uploadedAt);
       if (videoInfo.tags?.length) setTags(videoInfo.tags.join(', '));
     } catch (error) {
       setYoutubeInfo(null);
@@ -541,7 +543,7 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
         const optionsFor = (item) => {
           return {
             title: item.name,
-            uploadedAt: targetDate || item.date || date,
+            uploadedAt: uploadDate || item.date || initialDate,
             tags: normalizedTags,
             uploadedBy: user.id,
             sharedWith,
@@ -579,9 +581,9 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
           youtubeUrl: youtubeUrl.trim(),
           thumbnailUrl: youtubeInfo.thumbnailUrl,
           type: youtubeInfo.type,
-          year: Number(date.slice(0, 4)),
+          year: Number(uploadDate.slice(0, 4)),
           tags: normalizedTags,
-          uploadedAt: targetDate || date,
+          uploadedAt: uploadDate,
           durationSeconds: youtubeInfo.durationInSeconds,
           viewCount: youtubeInfo.viewCount,
           likeCount: youtubeInfo.likeCount,
@@ -662,12 +664,6 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
           {!listOnly ? (
             <form onSubmit={handleUpload} className="space-y-5">
               <fieldset disabled={uploading || preparing} className="space-y-5 min-w-0">
-              {targetDate && (
-                <div className="flex items-center justify-center gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm font-bold text-primary">
-                  <Icon icon="mdi:calendar-check" className="text-xl" />
-                  {targetDate} 날짜에 추가됩니다.
-                </div>
-              )}
               <section className="rounded-xl bg-transparent p-5 sm:p-6">
                 <div className="rounded-xl border border-border p-4 sm:p-5">
                   <fieldset className="mb-4 flex w-full rounded-full bg-gray-100 p-1 shadow-inner">
@@ -834,13 +830,19 @@ const UploadPage = ({ embedded = false, initialDate = getTodayDateKey(), targetD
                     <input value={title} onChange={(event) => setTitle(event.target.value)} className="h-11 w-full rounded-lg border-border bg-background text-sm focus:border-primary focus:ring-primary" placeholder="제목을 입력하세요" />
                   </label>
                 )}
-                {uploadSource === 'youtube' && !targetDate && (
+                <div>
                   <DatePickerField
-                    label="날짜"
-                    value={date}
-                    onChange={setDate}
+                    label="업로드 날짜"
+                    value={uploadDate}
+                    onChange={setSelectedDate}
+                    placeholder="파일별 촬영 날짜 사용"
                   />
-                )}
+                  {selectedDate && (
+                    <button type="button" onClick={() => setSelectedDate('')} className="mt-2 text-xs font-semibold text-primary">
+                      기본 날짜 사용
+                    </button>
+                  )}
+                </div>
                 {uploadSource !== 'device' && (
                   <label>
                     <span className="mb-2 block text-sm font-bold">태그</span>

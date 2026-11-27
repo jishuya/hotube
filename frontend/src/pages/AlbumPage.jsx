@@ -596,7 +596,7 @@ const AlbumPage = () => {
                             <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                               {dateNote && (
                                 <div className="min-w-0 flex-1 rounded-2xl border border-warning/20 bg-warning/10 px-3.5 py-2.5 text-left text-sm leading-5 text-text-primary shadow-sm">
-                                  <span className="whitespace-pre-wrap">{dateNote.content}</span>
+                                  <span className="whitespace-pre-wrap break-words font-caption text-base leading-5">{dateNote.content}</span>
                                 </div>
                               )}
                               {dateNote && canEditNote && (

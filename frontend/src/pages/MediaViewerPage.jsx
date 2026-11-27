@@ -1126,8 +1126,8 @@ const MediaViewerPage = () => {
             {details?.canModify && (
               <div className="mx-4 mb-1 mt-3 flex items-center justify-between gap-2">
                 <button type="button" onClick={() => { if (editingDescription) { saveDescription(); } else { resetDescriptionDraft(current); setDescriptionSaveStatus(''); setEditingDescription(true); } }} disabled={Boolean(busyAction)} aria-expanded={editingDescription} aria-controls="media-description-input" className="inline-flex items-center gap-1 text-xs font-semibold text-text-secondary hover:text-primary disabled:opacity-50">
-                  <Icon icon="mdi:pencil-box-outline" className="text-base" aria-hidden="true" />
-                  설명추가
+                  <Icon icon="mdi:pencil-outline" className="text-base" aria-hidden="true" />
+                  오늘의 끄적임
                 </button>
                 {editingDescription && (
                   <div className="flex items-center gap-2">

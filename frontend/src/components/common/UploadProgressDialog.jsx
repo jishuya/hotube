@@ -37,7 +37,7 @@ export default function UploadProgressDialog({ title, percent, onStop, stopLabel
         </div>
         <h2 id="upload-progress-title" role="status" className="text-base font-semibold text-gray-900">{title}</h2>
         {phase === 'uploading' && (
-          <p id="upload-progress-description" className="mt-2 text-xs leading-5 text-gray-500">{onContinue ? '호튜브의 다른 화면을 보면서 업로드할 수 있어요. 다른 앱을 사용하면 전송이 멈출 수 있으며, 돌아오면 이어서 올려요.' : '업로드에 시간이 걸릴 수 있어요. 잠시만 기다려 주세요.'}</p>
+          <p id="upload-progress-description" className="mt-2 text-xs leading-5 text-gray-500">{onContinue ? '호튜브의 다른 화면을 보면서 업로드할 수 있어요. 호튜브를 떠나면 전송이 멈췄다가 돌아오면 이어서 올려요.' : '업로드에 시간이 걸릴 수 있어요. 잠시만 기다려 주세요.'}</p>
         )}
         <div className="mt-3 w-full rounded-xl border border-primary/10 bg-primary/[0.03] px-3 py-2.5">
           {progress !== null && <p className="mb-2 text-center text-sm font-semibold tabular-nums text-primary">{progress}<span className="ml-0.5 text-xs font-medium">%</span></p>}
