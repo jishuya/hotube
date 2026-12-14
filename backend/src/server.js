@@ -1,4 +1,5 @@
 const app = require("./app");
+const { ensureAppNoticeSchema } = require("./services/appNoticeService");
 const { pool } = require("./db");
 const { ensurePushSubscriptionSchema } = require("./services/pushNotificationService");
 const { resumeMediaProcessing } = require('./services/mediaProcessingService');
@@ -14,6 +15,7 @@ const start = async () => {
     throw new Error("AUTH_TOKEN_SECRET 환경변수가 필요합니다");
   }
   await ensurePushSubscriptionSchema();
+  await ensureAppNoticeSchema();
   await pool.query(`ALTER TABLE media ADD COLUMN IF NOT EXISTS rotation SMALLINT NOT NULL DEFAULT 0
     CHECK (rotation IN (0, 90, 180, 270))`);
   await resumeMediaProcessing();

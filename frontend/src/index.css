@@ -528,10 +528,10 @@ body {
 
 /* Shared floating back-to-top control. */
 .scroll-to-top {
-  color: #973f58;
+  color: white;
   border: 2px solid rgb(255 255 255 / 0.9);
-  background: #fbe2e9;
-  box-shadow: 0 4px 12px rgb(125 57 79 / 0.16);
+  background: rgb(var(--color-primary));
+  box-shadow: 0 4px 12px rgb(var(--color-primary) / 0.3), 0 2px 4px rgb(0 0 0 / 0.12);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -553,8 +553,7 @@ body {
 @media (hover: hover) {
   .scroll-to-top--visible:hover {
     transform: translateY(-2px);
-    background: #f9d7e2;
-    box-shadow: 0 6px 14px rgb(125 57 79 / 0.2);
+    box-shadow: 0 6px 16px rgb(var(--color-primary) / 0.4), 0 2px 6px rgb(0 0 0 / 0.14);
   }
   .scroll-to-top:hover .scroll-to-top__arrow {
     transform: translateY(-2px);

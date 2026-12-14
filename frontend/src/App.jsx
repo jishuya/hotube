@@ -1,6 +1,7 @@
+import AppNotice from './components/common/AppNotice';
 import { loadMediaViewerPage } from './utils/loadMediaViewerPage';
 import { lockBodyScroll } from './utils/bodyScrollLock';
-import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -67,11 +68,13 @@ function AppRoutes() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
 
+  const mediaOverlay = Boolean(backgroundLocation && location.pathname.startsWith('/media/'));
+
   useLayoutEffect(() => {
-    if (location.pathname.startsWith('/media/')) {
+    if (!mediaOverlay && location.pathname.startsWith('/media/')) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
-  }, [location.pathname]);
+  }, [location.pathname, mediaOverlay]);
 
   return (
     <>
@@ -129,7 +132,7 @@ function AppRoutes() {
       <Route
         element={
           <ProtectedRoute>
-            <BottomNavigationLayout />
+            <BottomNavigationLayout inert={mediaOverlay} />
           </ProtectedRoute>
         }
       >
@@ -153,6 +156,7 @@ function AppRoutes() {
     </Routes>
     {backgroundLocation && (
       <Routes>
+        <Route path="/media/:mediaId" element={<ProtectedRoute><RecentMediaOverlay /></ProtectedRoute>} />
         <Route
           path="/upload"
           element={(
@@ -164,6 +168,22 @@ function AppRoutes() {
       </Routes>
     )}
     </>
+  );
+}
+
+// Keep the calendar and its measured tiles mounted at their original scroll position.
+function RecentMediaOverlay() {
+  const { pathname } = useLocation();
+  const container = useRef(null);
+  useLayoutEffect(() => lockBodyScroll(), []);
+  useLayoutEffect(() => { container.current.scrollTop = 0; }, [pathname]);
+
+  return (
+    <div ref={container} className="fixed inset-0 z-modal overflow-y-auto overscroll-contain bg-background">
+      <Suspense fallback={<PageLoadingFallback />}>
+        <MediaViewerPage />
+      </Suspense>
+    </div>
   );
 }
 
@@ -205,6 +225,7 @@ function App() {
     <Router>
       <AuthProvider>
         <UploadStatus />
+        <AppNotice />
         <PageErrorBoundary>
           <Suspense fallback={<PageLoadingFallback />}>
             <AppRoutes />

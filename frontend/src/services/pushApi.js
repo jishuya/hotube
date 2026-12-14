@@ -1,4 +1,4 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const NOTIFICATION_BASELINE_PREFIX = 'hotube_notification_baseline:';
 
 export const getOrCreateNotificationBaseline = (userId) => {
@@ -185,11 +185,72 @@ export const saveDeveloperMode = async (enabled) => parseResponse(
 );
 
 
-export const sendManualMediaNotification = async (groups, requestId) => parseResponse(
+export const sendManualMediaNotification = async (groups, requestId, message, isErrorNotice) => parseResponse(
   await fetch(`${API_BASE_URL}/push/developer-mode/notify-media`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ groups, requestId }),
+    body: JSON.stringify({ groups, requestId, message, isErrorNotice }),
   }),
   '알림 발송 결과를 확인하지 못했습니다',
+);
+
+export const getUnreadNotice = async () => parseResponse(
+  await fetch(`${API_BASE_URL}/push/notice`, { headers: authHeaders() }),
+  '안내를 불러오지 못했습니다.',
+);
+
+export const acknowledgeNotice = async (id) => parseResponse(
+  await fetch(`${API_BASE_URL}/push/notice/${encodeURIComponent(id)}/read`, {
+    method: 'PATCH', headers: authHeaders(), keepalive: true,
+  }),
+  '안내 확인을 저장하지 못했습니다.',
+);
+
+const isTemplate = (item) => typeof item?.id === 'string' && typeof item.message === 'string';
+
+export const getNoticeSettings = async () => {
+  const data = await parseResponse(
+    await fetch(`${API_BASE_URL}/push/developer-mode/notice`, { headers: authHeaders(), cache: 'no-store' }),
+    '알림 설정을 불러오지 못했습니다.',
+  );
+  // Older servers may return a single notice or the app HTML fallback with HTTP 200.
+  if (!Array.isArray(data?.templates) || !data.templates.every(isTemplate)
+    || !Array.isArray(data.notices) || !data.notices.every((item) => isTemplate(item)
+      && Array.isArray(item.groups) && item.groups.every((group) => typeof group === 'string'))) {
+    throw new Error('알림 설정을 읽을 수 없습니다. 서버가 최신 버전인지 확인해 주세요.');
+  }
+  return data;
+};
+
+export const publishNotice = async (message, groups, isErrorNotice) => parseResponse(
+  await fetch(`${API_BASE_URL}/push/developer-mode/notice`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ message, groups, isErrorNotice }),
+  }),
+  '안내를 게시하지 못했습니다.',
+);
+
+export const withdrawNotice = async (id) => parseResponse(
+  await fetch(`${API_BASE_URL}/push/developer-mode/notice/${encodeURIComponent(id)}`, {
+    method: 'DELETE', headers: authHeaders(),
+  }),
+  '안내 게시를 중단하지 못했습니다.',
+);
+
+export const saveTemplate = async (message) => {
+  const saved = await parseResponse(await fetch(`${API_BASE_URL}/push/developer-mode/templates`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ message }),
+  }), '문구를 저장하지 못했습니다.');
+  if (!isTemplate(saved)) throw new Error('저장한 문구를 확인할 수 없습니다.');
+  return saved;
+};
+
+export const deleteTemplate = async (id) => parseResponse(
+  await fetch(`${API_BASE_URL}/push/developer-mode/templates/${encodeURIComponent(id)}`, {
+    method: 'DELETE', headers: authHeaders(),
+  }),
+  '저장한 문구를 삭제하지 못했습니다.',
 );

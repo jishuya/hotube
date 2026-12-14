@@ -440,7 +440,7 @@ const Header = ({ isAdmin = false, showSearch = !isAdmin, showChildBanner = fals
                               </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-sm font-semibold">{notification.title}</span>
-                                <span className="mt-0.5 block truncate text-xs text-text-secondary">{notification.body}</span>
+                                <span className={`mt-0.5 block text-xs text-text-secondary ${notification.type === 'announcement' ? 'whitespace-pre-wrap break-words' : 'truncate'}`}>{notification.body}</span>
                               </span>
                               <span className="size-2 shrink-0 rounded-full bg-error" aria-label="미확인" />
                             </button>

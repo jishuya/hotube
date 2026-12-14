@@ -90,3 +90,28 @@ test('no matching recipients creates no internal notifications', async (t) => {
   assert.deepEqual(await send({ actorId: 'actor', groups: ['couple'], requestId: randomUUID() }), { recipients: 0, sent: 0, failed: 0 });
   assert.ok(!calls.some(({ sql }) => sql.includes('INSERT INTO user_notifications')));
 });
+
+test('custom push and internal notifications share the submitted message', async (t) => {
+  const { delivery, calls } = setup(t);
+  const options = { actorId: 'actor', groups: ['mom'], requestId: randomUUID() };
+  await assert.rejects(send({ ...options, message: '  ' }), { status: 400 });
+  await send({ ...options, message: '  가족 소식!  ' });
+  const [, payload] = delivery.mock.calls[0].arguments;
+  assert.equal(payload.body, '가족 소식!');
+  assert.equal(payload.title, '호튜브 안내');
+  assert.equal(calls.find(({ sql }) => sql.includes('INSERT INTO user_notifications')).params[4], payload.body);
+});
+
+test('changed text cannot reuse a completed delivery id', async (t) => {
+  const previous = { actor_id: 'actor', groups: ['mom'], message: 'old', result: { sent: 1 } };
+  const { delivery } = setup(t, { previous });
+  await assert.rejects(send({ actorId: 'actor', groups: ['mom'], requestId: randomUUID(), message: 'new' }), { status: 409 });
+  assert.equal(delivery.mock.callCount(), 0);
+});
+
+test('edited error notices retain their title in the app and push', async (t) => {
+  const { delivery, calls } = setup(t);
+  await send({ actorId: 'actor', groups: ['mom'], requestId: randomUUID(), message: '재생 장애', isErrorNotice: true });
+  assert.equal(delivery.mock.calls[0].arguments[1].title, '호튜브 오류 안내');
+  assert.equal(calls.find(({ sql }) => sql.includes('INSERT INTO user_notifications')).params[3], '호튜브 오류 안내');
+});

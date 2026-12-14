@@ -10,7 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 const PAGE_SIZE = 12;
 
 // Measure each tile so new pages append without redistributing earlier photos.
-function RecentMediaTile({ item, returnTo }) {
+function RecentMediaTile({ item, returnTo, backgroundLocation }) {
   const { user, isLiked, toggleLikeLocal } = useAuth();
   const [pendingLiked, setPendingLiked] = useState(null);
   const [likeError, setLikeError] = useState('');
@@ -54,7 +54,7 @@ function RecentMediaTile({ item, returnTo }) {
             <Link
               ref={contentRef}
               to={`/media/${item.id}${item.date ? `?date=${item.date}` : ''}`}
-              state={{ returnTo: `${returnTo}#recent-media-title` }}
+              state={{ backgroundLocation, returnTo: `${returnTo}#recent-media-title` }}
               className="group block overflow-hidden rounded-2xl bg-surface shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={item.title || (item.type === 'video' ? '영상 보기' : '사진 보기')}
             >
@@ -163,7 +163,7 @@ export default function RecentMediaFeed({ returnTo }) {
       <h2 id="recent-media-title" className="mb-4 scroll-mt-24 text-xl font-bold">최근 활동</h2>
       <div className="grid auto-rows-[4px] grid-cols-2 gap-x-3 sm:grid-cols-3">
         {items.map((item) => (
-          <RecentMediaTile key={item.id} item={item} returnTo={returnTo} />
+          <RecentMediaTile key={item.id} item={item} returnTo={returnTo} backgroundLocation={location} />
         ))}
       </div>
       <div ref={sentinel} className="mt-4 text-center text-sm text-text-secondary" aria-live="polite">

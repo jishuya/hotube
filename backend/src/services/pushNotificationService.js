@@ -57,6 +57,7 @@ const ensurePushSubscriptionSchema = async () => {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pgDb.query(`ALTER TABLE manual_media_notifications ADD COLUMN IF NOT EXISTS message TEXT, ADD COLUMN IF NOT EXISTS is_error BOOLEAN NOT NULL DEFAULT FALSE`);
   await pgDb.query(`ALTER TABLE comments ADD COLUMN IF NOT EXISTS shared_with TEXT[] NOT NULL DEFAULT ARRAY['dad', 'mom']::text[]`);
   // 기존 일반 가족의 댓글에도 가족별 공개 범위를 적용한다.
   await pgDb.query(`

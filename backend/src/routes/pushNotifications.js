@@ -14,12 +14,74 @@ const {
 
 const { sendManualMediaNotification } = require('../services/manualMediaNotificationService');
 const { getDeveloperMode, setDeveloperMode } = require('../services/developerModeService');
+const { getNoticeSettings, saveTemplate, deleteTemplate, publishNotice, withdrawNotice, getUnreadNotice, acknowledgeNotice } = require('../services/appNoticeService');
 const router = express.Router();
 router.use("/push", requireAuth);
 
 const sendError = (res, error, fallback) => res
   .status(error.status || 500)
   .json({ error: error.status ? error.message : fallback });
+
+router.get('/push/notice', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    return res.json({ notice: await getUnreadNotice(req.auth.userId) });
+  } catch (error) {
+    return sendError(res, error, '안내를 불러오지 못했습니다.');
+  }
+});
+
+router.patch('/push/notice/:id/read', async (req, res) => {
+  try {
+    await acknowledgeNotice(req.auth.userId, req.params.id);
+    return res.json({ ok: true });
+  } catch (error) {
+    return sendError(res, error, '안내 확인을 저장하지 못했습니다.');
+  }
+});
+
+router.get('/push/developer-mode/notice', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    return res.json(await getNoticeSettings(req.auth.userId));
+  } catch (error) {
+    return sendError(res, error, '게시된 안내를 불러오지 못했습니다.');
+  }
+});
+
+router.post('/push/developer-mode/templates', async (req, res) => {
+  try {
+    return res.json(await saveTemplate(req.auth.userId, req.body?.message));
+  } catch (error) {
+    return sendError(res, error, '문구를 저장하지 못했습니다.');
+  }
+});
+
+router.delete('/push/developer-mode/templates/:id', async (req, res) => {
+  try {
+    await deleteTemplate(req.auth.userId, req.params.id);
+    return res.json({ ok: true });
+  } catch (error) {
+    return sendError(res, error, '저장한 문구를 삭제하지 못했습니다.');
+  }
+});
+
+router.put('/push/developer-mode/notice', async (req, res) => {
+  try {
+    return res.json({ updated: await publishNotice(req.auth.userId, req.body?.message, req.body?.groups, req.body?.isErrorNotice === true) });
+  } catch (error) {
+    return sendError(res, error, '안내를 게시하지 못했습니다.');
+  }
+});
+
+router.delete('/push/developer-mode/notice/:id', async (req, res) => {
+  try {
+    await withdrawNotice(req.auth.userId, req.params.id);
+    return res.json({ notice: null });
+  } catch (error) {
+    return sendError(res, error, '안내 게시를 중단하지 못했습니다.');
+  }
+});
 
 router.get('/push/developer-mode', async (req, res) => {
   try {
@@ -42,6 +104,8 @@ router.post('/push/developer-mode/notify-media', async (req, res) => {
     return res.json(await sendManualMediaNotification({
       actorId: req.auth.userId,
       groups: req.body.groups,
+      message: req.body.message,
+      isErrorNotice: req.body.isErrorNotice === true,
       requestId: req.body.requestId,
     }));
   } catch (error) {

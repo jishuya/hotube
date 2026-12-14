@@ -4,26 +4,26 @@ const { HttpError } = require('../httpErrors');
 const { getDeveloperMode } = require('./developerModeService');
 const push = require('./pushNotificationService');
 
-const sendManualMediaNotification = async ({ actorId, groups, requestId }) => {
+const { MEDIA_MESSAGE, validateMessage, validateGroups } = require('./notificationContent');
+
+const sendManualMediaNotification = async ({ actorId, groups, requestId, message = MEDIA_MESSAGE, isErrorNotice = false }) => {
   const mode = await getDeveloperMode(actorId);
   if (!mode.enabled) throw new HttpError(403, '개발자 모드를 켠 상태에서만 알림을 보낼 수 있습니다');
-  if (!Array.isArray(groups) || !groups.length || groups.length > 3
-    || groups.some((group) => !['dad', 'mom', 'couple'].includes(group))) {
-    throw new HttpError(400, '알림을 보낼 가족을 선택해주세요');
-  }
+  const selectedGroups = validateGroups(groups);
+  const body = validateMessage(message);
   if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
     throw new HttpError(400, '올바른 알림 요청 번호가 필요합니다');
   }
-  const selectedGroups = [...new Set(groups)].sort();
   // A network retry must not send the same announcement twice.
   const claimed = await pgDb.query(`
-    INSERT INTO manual_media_notifications (id, actor_id, groups)
-    VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING RETURNING id
-  `, [requestId, actorId, selectedGroups]);
+    INSERT INTO manual_media_notifications (id, actor_id, groups, message, is_error)
+    VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING RETURNING id
+  `, [requestId, actorId, selectedGroups, body, isErrorNotice]);
   if (!claimed.rows.length) {
-    const previous = await pgDb.query('SELECT actor_id, groups, result FROM manual_media_notifications WHERE id = $1', [requestId]);
+    const previous = await pgDb.query('SELECT actor_id, groups, result, message, is_error FROM manual_media_notifications WHERE id = $1', [requestId]);
     const row = previous.rows[0];
-    if (!row || row.actor_id !== actorId || JSON.stringify(row.groups) !== JSON.stringify(selectedGroups)) {
+    if (!row || row.actor_id !== actorId || (row.message ?? MEDIA_MESSAGE) !== body
+      || Boolean(row.is_error) !== isErrorNotice || JSON.stringify(row.groups) !== JSON.stringify(selectedGroups)) {
       throw new HttpError(409, '다른 알림 요청에 사용된 번호입니다');
     }
     if (row.result) return { ...row.result, alreadySent: true };
@@ -38,11 +38,12 @@ const sendManualMediaNotification = async ({ actorId, groups, requestId }) => {
     )
   `, [actorId, selectedGroups]);
   const userIds = audience.rows.map((row) => row.id);
+  const isMedia = !isErrorNotice && body === MEDIA_MESSAGE;
   const notification = {
-    type: 'media_announcement',
-    title: '새로운 추억이 등록됐어요',
-    body: '👶🏻호튜브에 새로운 사진 또는 영상이 올라왔어요',
-    url: '/album',
+    type: isMedia ? 'media_announcement' : 'announcement',
+    title: isErrorNotice ? '호튜브 오류 안내' : isMedia ? '새로운 추억이 등록됐어요' : '호튜브 안내',
+    body,
+    url: isMedia ? '/album' : '/calendar',
     tag: `manual-media-${requestId}`,
   };
   // Save one announcement per recipient, without releasing suppressed upload alerts.

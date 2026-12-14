@@ -620,6 +620,11 @@ const MediaViewerPage = () => {
     : '/calendar';
   const fromRecentActivity = returnTo.startsWith('/calendar?month=') && returnTo.endsWith('#recent-media-title');
   const returnDirectly = fromRecentActivity || returnTo.startsWith('/my-album/');
+  const backgroundLocation = location.state?.backgroundLocation;
+  const returnFromViewer = () => {
+    if (backgroundLocation) navigate(-1);
+    else navigate(returnTo, { replace: true });
+  };
   const albumMediaIds = location.state?.albumMediaIds;
   const current = mediaItems.find((item) => item.id === mediaId);
   const caption = getMediaCaption(current);
@@ -814,7 +819,10 @@ const MediaViewerPage = () => {
   const moveTo = (item) => {
     if (!item) return;
     internalMediaNavigationRef.current = true;
-    navigate(`/media/${item.id}?date=${date}`, { state: { returnTo, albumMediaIds } });
+    navigate(`/media/${item.id}?date=${date}`, {
+      replace: Boolean(backgroundLocation),
+      state: { returnTo, albumMediaIds, backgroundLocation },
+    });
   };
 
   const handleDetailPointerDown = (event) => {
@@ -850,7 +858,7 @@ const MediaViewerPage = () => {
       if (event.key === 'Escape') {
         if (viewerOpen) setViewerOpen(false);
         else if (editing) setEditing(false);
-        else if (returnDirectly) navigate(returnTo, { replace: true });
+        else if (returnDirectly) returnFromViewer();
         else navigate(`/calendar/${date}`, { state: { returnTo } });
       }
     };
@@ -974,7 +982,7 @@ const MediaViewerPage = () => {
       setEditing(false);
       showToast('success', '미디어 정보를 저장했습니다.');
       window.dispatchEvent(new Event('hotube:media-updated'));
-      if (editDate !== date) navigate(`/media/${mediaId}?date=${editDate}`, { replace: true, state: { returnTo } });
+      if (editDate !== date) navigate(`/media/${mediaId}?date=${editDate}`, { replace: true, state: { returnTo, backgroundLocation } });
     } catch (actionError) {
       showToast('error', actionError.message);
     } finally {
@@ -1020,7 +1028,7 @@ const MediaViewerPage = () => {
           {returnDirectly ? (
             <button
               type="button"
-              onClick={() => navigate(returnTo, { replace: true })}
+              onClick={returnFromViewer}
               className="flex size-10 items-center justify-center rounded-full hover:bg-primary/10"
               aria-label={fromRecentActivity ? '최근 활동으로 돌아가기' : '내 앨범 상세로 돌아가기'}
             >
