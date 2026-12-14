@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitRotatedMedia } from '../src/utils/mediaRotation.js';
+import { fitRotatedMedia, fullscreenVideoRotation } from '../src/utils/mediaRotation.js';
 
 test('corrected media fits portrait and landscape viewports without clipping or distortion', () => {
   for (const [width, height] of [[1920, 1080], [1080, 1920]]) {
@@ -25,4 +25,17 @@ test('rotated thumbnails fill rectangular and square tiles while preserving prop
       assert.ok(Math.abs(fitted.width / fitted.height - 16 / 9) < 0.001);
     }
   }
+});
+
+test('fullscreen rotates only landscape videos on portrait screens after saved corrections', () => {
+  const portrait = { width: 360, height: 740 };
+  const landscape = { width: 740, height: 360 };
+  assert.equal(fullscreenVideoRotation(landscape, portrait), 90);
+  assert.equal(fullscreenVideoRotation(portrait, portrait), 0);
+  assert.equal(fullscreenVideoRotation(landscape, landscape), 0);
+  assert.equal(fullscreenVideoRotation(portrait, landscape), 0);
+  assert.equal(fullscreenVideoRotation(landscape, portrait, 90), 90);
+  assert.equal(fullscreenVideoRotation(portrait, portrait, 90), 180);
+  assert.equal(fullscreenVideoRotation(portrait, portrait, 270), 0);
+  assert.equal(fullscreenVideoRotation({ width: 500, height: 500 }, portrait), 0);
 });

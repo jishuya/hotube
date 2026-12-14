@@ -1,6 +1,6 @@
 import { lockBodyScroll } from '../utils/bodyScrollLock';
 import OrientedImage from '../components/common/OrientedImage';
-import { fitRotatedMedia } from '../utils/mediaRotation';
+import { fitRotatedMedia, fullscreenVideoRotation } from '../utils/mediaRotation';
 import MediaDescription from '../components/common/MediaDescription';
 import { parseTags } from '../utils/tags';
 import { getMediaCaption, parseCaption, removeCaptionTag } from '../utils/caption';
@@ -144,7 +144,7 @@ const MediaVideoPlayer = ({ src, poster, rotation = 0, preview = false, onPrevio
   const [controlsVisible, setControlsVisible] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [manualRotation, setManualRotation] = useState(0);
+  const [manualRotation, setManualRotation] = useState(null);
   const [videoSize, setVideoSize] = useState({ width: 16, height: 9 });
   const [renderedVideoWidth, setRenderedVideoWidth] = useState(0);
   const [playerWidth, setPlayerWidth] = useState(window.innerWidth);
@@ -201,22 +201,31 @@ const MediaVideoPlayer = ({ src, poster, rotation = 0, preview = false, onPrevio
   };
 
   const toggleFullscreen = () => {
-    setManualRotation(0);
+    setManualRotation(null);
     onFullscreenChange?.(!isFullscreen);
   };
 
+  const displayRotation = isFullscreen
+    ? manualRotation ?? fullscreenVideoRotation(videoSize, viewportSize, rotation)
+    : rotation;
+
   const rotateVideo = () => {
     if (!isFullscreen) onFullscreenChange?.(true);
-    setManualRotation((value) => (value + 90) % 360);
+    setManualRotation((displayRotation + 90) % 360);
   };
 
-  const displayRotation = (rotation + manualRotation) % 360;
+  const landscapeVideo = displayRotation % 180 === 0
+    ? videoSize.width > videoSize.height
+    : videoSize.height > videoSize.width;
+  const fillScreen = isFullscreen && manualRotation === null
+    && landscapeVideo === (viewportSize.width > viewportSize.height);
   const videoLayout = useMemo(() => fitRotatedMedia(
     videoSize.width, videoSize.height,
     isFullscreen ? viewportSize.width : playerWidth,
     isFullscreen ? viewportSize.height : preview ? 164 : window.innerHeight * 0.7,
     displayRotation,
-  ), [videoSize, viewportSize, isFullscreen, playerWidth, displayRotation, preview]);
+    fillScreen ? 'cover' : 'contain',
+  ), [videoSize, viewportSize, isFullscreen, playerWidth, displayRotation, fillScreen, preview]);
 
   return (
     <div
@@ -258,10 +267,9 @@ const MediaVideoPlayer = ({ src, poster, rotation = 0, preview = false, onPrevio
       <div
         className={isFullscreen ? 'absolute left-1/2 top-1/2' : 'contents'}
         style={isFullscreen ? {
-          width: videoLayout.displayWidth,
-          height: videoLayout.displayHeight,
+          width: Math.min(viewportSize.width, videoLayout.displayWidth),
+          height: Math.min(viewportSize.height, videoLayout.displayHeight),
           transform: 'translate(-50%, -50%)',
-          transition: 'transform 200ms ease',
         } : undefined}
       >
         <div className={`relative flex items-center justify-center ${isFullscreen ? 'h-full w-full bg-black' : 'bg-transparent'}`}
@@ -290,7 +298,7 @@ const MediaVideoPlayer = ({ src, poster, rotation = 0, preview = false, onPrevio
               setPlaying(false);
               setCurrentTime(0);
               setDuration(event.currentTarget.duration || 0);
-              setManualRotation(0);
+              setManualRotation(null);
               setControlsVisible(true);
             }}
             className="absolute left-1/2 top-1/2 object-contain"
@@ -826,13 +834,15 @@ const MediaViewerPage = () => {
   };
 
   const handleDetailPointerDown = (event) => {
-    if (event.target.closest('input, iframe')) return;
+    if (viewerOpen || event.target.closest('input, iframe')) return;
     detailSwipeRef.current = {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // Keep clicks on playback controls while tracking swipes across the media.
+    const target = event.target.closest('button') || event.currentTarget;
+    target.setPointerCapture(event.pointerId);
   };
 
   const handleDetailPointerUp = (event) => {
