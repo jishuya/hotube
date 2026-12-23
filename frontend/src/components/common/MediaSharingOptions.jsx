@@ -11,11 +11,11 @@ export default function MediaSharingOptions({ sharedWith, onChange, canShareCoup
       {options.map(([value, label]) => {
         const selected = value === 'couple' ? sharedWith?.length === 0 : Boolean(sharedWith?.includes(value));
         const select = () => {
-          if (canShareCoupleOnly) {
-            onChange(value === 'couple' ? [] : [value]);
-          } else {
-            onChange(selected ? sharedWith.filter((family) => family !== value) : [...(sharedWith ?? []), value]);
+          if (value === 'couple') {
+            onChange([]);
+            return;
           }
+          onChange(selected ? sharedWith.filter((family) => family !== value) : [...(sharedWith ?? []), value]);
         };
 
         return (
