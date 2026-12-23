@@ -41,21 +41,27 @@ function MemberNotice() {
   const request = useRef(0);
 
   useEffect(() => {
+    let active = true;
     const refresh = async () => {
       if (document.hidden) return;
       const version = ++request.current;
       try {
         const data = await getUnreadNotice();
-        if (version === request.current) setNotice(data.notice);
+        if (active && version === request.current) setNotice(data.notice);
       } catch (error) {
         console.error('안내 조회 실패', error);
       }
     };
     refresh();
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    const interval = window.setInterval(refresh, 15_000);
     return () => {
+      active = false;
       request.current += 1;
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(interval);
     };
   }, []);
 

@@ -33,7 +33,8 @@ const sendManualMediaNotification = async ({ actorId, groups, requestId, message
   const audience = await pgDb.query(`
     SELECT id FROM users
     WHERE id <> $1 AND (
-      (role IN ('admin', 'sub-admin') AND 'couple' = ANY($2::text[]))
+      'all' = ANY($2::text[])
+      OR (role IN ('admin', 'sub-admin') AND 'couple' = ANY($2::text[]))
       OR (role NOT IN ('admin', 'sub-admin') AND category = ANY($2::text[]))
     )
   `, [actorId, selectedGroups]);

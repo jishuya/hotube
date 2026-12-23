@@ -11,8 +11,8 @@ function validateMessage(message) {
 }
 
 function validateGroups(groups) {
-  if (!Array.isArray(groups) || !groups.length || groups.length > 3
-    || groups.some((group) => !['dad', 'mom', 'couple'].includes(group))) {
+  if (!Array.isArray(groups) || !groups.length || groups.length > 4
+    || groups.some((group) => !['all', 'dad', 'mom', 'couple'].includes(group))) {
     throw new HttpError(400, '알림을 보낼 가족을 선택해 주세요.');
   }
   return [...new Set(groups)].sort();

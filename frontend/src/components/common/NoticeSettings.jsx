@@ -5,7 +5,7 @@ import {
 import { NoticeDialog } from './AppNotice';
 import CustomSelect from './CustomSelect';
 
-const FAMILIES = { dad: '아빠가족', mom: '엄마가족', couple: '부부' };
+const FAMILIES = { all: '모든 구성원', dad: '아빠가족', mom: '엄마가족', couple: '부부' };
 const PRESETS = [
   { id: 'like', label: '좋아요 부탁', message: '좋아요를 눌러주시면 호튜브 앱에 큰 도움이 됩니다.\n마음에 드는 사진과 영상에 좋아요를 꼭 눌러주세요!' },
   { id: 'media', label: '새 미디어 알림', message: '👶🏻호튜브에 새로운 사진 또는 영상이 올라왔어요' },
@@ -18,7 +18,7 @@ export default function NoticeSettings({ busy, setSending }) {
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [groups, setGroups] = useState([]);
+  const [groups, setGroups] = useState(['all']);
   const [channel, setChannel] = useState('popup');
   const [templateId, setTemplateId] = useState(PRESETS[0].id);
   const [draft, setDraft] = useState(PRESETS[0].message);
@@ -101,7 +101,10 @@ export default function NoticeSettings({ busy, setSending }) {
           {Object.entries(FAMILIES).map(([value, label]) => (
             <label key={value} className="flex cursor-pointer items-center gap-1.5 py-1 font-semibold">
               <input type="checkbox" checked={groups.includes(value)}
-                onChange={({ target }) => setGroups(target.checked ? [...groups, value] : groups.filter((group) => group !== value))}
+                onChange={({ target }) => setGroups((current) => {
+                  if (!target.checked) return current.filter((group) => group !== value);
+                  return value === 'all' ? ['all'] : [...current.filter((group) => group !== 'all'), value];
+                })}
                 className="rounded border-border text-primary focus:ring-primary" />
               {label}
             </label>

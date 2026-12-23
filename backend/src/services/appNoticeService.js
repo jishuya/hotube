@@ -82,7 +82,7 @@ async function withdrawNotice(userId, id) {
   if (!result.rowCount) throw new HttpError(409, '게시된 안내가 변경되었습니다. 새로고침해 주세요.');
 }
 
-const matchingFamily = `n.family = CASE WHEN u.role IN ('admin', 'sub-admin') THEN 'couple' ELSE u.category END
+const matchingFamily = `(n.family = 'all' OR n.family = CASE WHEN u.role IN ('admin', 'sub-admin') THEN 'couple' ELSE u.category END)
   AND n.author_id <> u.id`;
 
 async function getUnreadNotice(userId) {
